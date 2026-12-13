@@ -503,8 +503,8 @@ async function startSession(user) {
   show("loading");
 
   const [bookVocab, extraVocab, progressRes, logRes] = await Promise.all([
-    fetch("data/vocab.json").then((r) => r.json()),
-    fetch("data/extra-vocab.json").then((r) => r.json()),
+    fetch("data/vocab.json", { cache: "no-cache" }).then((r) => r.json()),
+    fetch("data/extra-vocab.json", { cache: "no-cache" }).then((r) => r.json()),
     sb.from("progress").select("*"),
     sb.from("daily_log").select("*"),
   ]);
