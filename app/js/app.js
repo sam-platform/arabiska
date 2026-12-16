@@ -262,6 +262,7 @@ const screens = {
   rehearseChoice: $("#screen-rehearse-choice"),
   rehearsalDone: $("#screen-rehearsal-done"),
   search: $("#screen-search"),
+  myWords: $("#screen-my-words"),
 };
 
 function show(name) {
@@ -606,6 +607,92 @@ function openRehearseChoice() {
   show("rehearseChoice");
 }
 
+// Sorts every word in the bank into exactly one of four buckets — mirrors
+// the same mastered/simple split the rehearse pools use, plus the two
+// states that never show up there: not yet mastered, and never seen at all.
+function wordBuckets() {
+  const simple = [];
+  const normal = [];
+  const learning = [];
+  const unseen = [];
+  for (const v of state.vocab) {
+    const p = state.progressById[v.id];
+    if (!p) unseen.push(v);
+    else if (p.mastered) (p.simple ? simple : normal).push(v);
+    else learning.push(v);
+  }
+  return { simple, normal, learning, unseen };
+}
+
+// Only the two already-mastered buckets get a move button — "learning" and
+// "unseen" words aren't mastered yet, so simple/normal doesn't apply to them.
+function wordRowHtml(v, bucket) {
+  const moveBtn =
+    bucket === "simple"
+      ? `<button class="word-move" type="button" data-item="${escapeAttr(v.id)}" data-to="normal">→ Normal</button>`
+      : bucket === "normal"
+      ? `<button class="word-move" type="button" data-item="${escapeAttr(v.id)}" data-to="simple">→ Simple</button>`
+      : "";
+  return `
+    <div class="search-result">
+      <div class="sr-text">
+        <div class="sr-ar" dir="rtl">${v.ar_full}</div>
+        <div class="sr-en">${v.en}${v.translit ? ` · ${v.translit}` : ""}</div>
+      </div>
+      <div class="sr-actions">
+        ${moveBtn}
+        <button class="speak-btn sr-speak" type="button" data-ar="${escapeAttr(v.ar_full)}">🔊</button>
+      </div>
+    </div>
+  `;
+}
+
+// A plain <details> per bucket — the "not introduced yet" one especially can
+// run into the hundreds, so it stays collapsed by default rather than
+// dumping the whole bank onto the screen.
+function wordSectionHtml(title, items, bucket, openByDefault) {
+  const body = items.length
+    ? `<div class="word-list">${items.map((v) => wordRowHtml(v, bucket)).join("")}</div>`
+    : `<p class="sub" style="text-align:left; margin-top:10px;">Nothing here yet.</p>`;
+  return `
+    <details class="word-section" ${openByDefault ? "open" : ""}>
+      <summary>${title} <span class="word-count">${items.length}</span></summary>
+      ${body}
+    </details>
+  `;
+}
+
+// `preserveOpenState` re-reads which sections are currently expanded before
+// rebuilding — used after a move so flipping one word doesn't collapse
+// whichever sections the user had opened to find it.
+function openMyWords(preserveOpenState) {
+  const container = $("#my-words-sections");
+  let opens = [true, true, false, false];
+  if (preserveOpenState) {
+    const current = [...container.querySelectorAll(".word-section")].map((d) => d.open);
+    if (current.length === 4) opens = current;
+  }
+  const { simple, normal, learning, unseen } = wordBuckets();
+  container.innerHTML = [
+    wordSectionHtml("🌱 Mastered · Simple", simple, "simple", opens[0]),
+    wordSectionHtml("📘 Mastered · Normal", normal, "normal", opens[1]),
+    wordSectionHtml("📚 Still learning", learning, "learning", opens[2]),
+    wordSectionHtml("🆕 Not introduced yet", unseen, "unseen", opens[3]),
+  ].join("");
+  container.querySelectorAll(".sr-speak").forEach((btn) => {
+    btn.addEventListener("click", () => speak(btn.dataset.ar));
+  });
+  container.querySelectorAll(".word-move").forEach((btn) => {
+    btn.addEventListener("click", () => moveWordBucket(btn.dataset.item, btn.dataset.to));
+  });
+  show("myWords");
+}
+
+async function moveWordBucket(itemId, to) {
+  await setWordSimple(itemId, to === "simple");
+  openMyWords(true);
+}
+
 // `scope` defaults to whatever the current round is already using, so
 // "Rehearse more" from the done screen continues the same pool instead of
 // silently falling back to "normal".
@@ -647,6 +734,11 @@ $("#start-practice-btn").addEventListener("click", beginPractice);
 $("#rehearse-btn").addEventListener("click", openRehearseChoice);
 $("#rehearse-normal-btn").addEventListener("click", () => beginRehearsal("normal"));
 $("#rehearse-simple-btn").addEventListener("click", () => beginRehearsal("simple"));
+$("#my-words-btn").addEventListener("click", openMyWords);
+$("#my-words-back").addEventListener("click", (e) => {
+  e.preventDefault();
+  openRehearseChoice();
+});
 $("#rehearse-choice-back").addEventListener("click", (e) => {
   e.preventDefault();
   renderDashboard();
@@ -1150,10 +1242,16 @@ function showRehearsalNext() {
   if (masteredBtn) masteredBtn.addEventListener("click", () => markRehearsalSimple(state.current), { once: true });
 }
 
-async function markRehearsalSimple(item) {
-  const row = { ...state.progressById[item.id], simple: true };
-  state.progressById[item.id] = row;
+// Shared by the rehearsal "Mastered" button and the My words move buttons —
+// both just flip which of the two already-mastered pools a word sits in.
+async function setWordSimple(itemId, simple) {
+  const row = { ...state.progressById[itemId], simple };
+  state.progressById[itemId] = row;
   await sb.from("progress").upsert(row);
+}
+
+async function markRehearsalSimple(item) {
+  await setWordSimple(item.id, true);
   nextCard();
 }
 

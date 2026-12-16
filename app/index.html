@@ -220,7 +220,21 @@
   }
   .sr-ar { font-family: var(--font-ar); font-size: 21px; direction: rtl; }
   .sr-en { font-size: 13px; color: var(--muted); margin-top: 3px; }
+  .sr-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
   .sr-speak { width: 36px; height: 36px; font-size: 14px; margin-bottom: 0; flex-shrink: 0; background: var(--cream); }
+  .word-move { background: var(--cream); color: var(--muted); font-size: 12px; font-weight: 600; padding: 8px 10px; white-space: nowrap; }
+
+  /* ---- my words ---- */
+  .word-section { width: 100%; margin-top: 18px; }
+  .word-section summary {
+    font-size: 15px; font-weight: 600; cursor: pointer; list-style: none;
+    display: flex; justify-content: space-between; padding: 2px 0;
+  }
+  .word-section summary::-webkit-details-marker { display: none; }
+  .word-section summary::after { content: "+"; color: var(--muted); }
+  .word-section[open] summary::after { content: "–"; }
+  .word-section .word-count { color: var(--muted); font-weight: 500; }
+  .word-list { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
 
   /* ---- dashboard ---- */
   .dash-stats {
@@ -395,7 +409,17 @@
       <p class="sub" id="rehearse-normal-count"></p>
       <button class="btn-secondary" type="button" id="rehearse-simple-btn" style="margin-top:14px;">🌱 Simple</button>
       <p class="sub" id="rehearse-simple-count"></p>
+      <button class="btn-secondary" type="button" id="my-words-btn" style="margin-top:14px;">📋 My words</button>
       <p class="sub" style="margin-top:14px;"><a href="#" class="home-link" id="rehearse-choice-back">Back to dashboard</a></p>
+    </div>
+  </div>
+
+  <div id="screen-my-words" class="screen" hidden style="justify-content:flex-start; padding-top:28px;">
+    <div class="search-wrap">
+      <p class="sub" style="margin-bottom:6px; text-align:left;"><a href="#" class="home-link" id="my-words-back">← Back</a></p>
+      <h1 style="text-align:left;">My words</h1>
+      <p class="sub" style="text-align:left;">Every word in the bank, grouped by where it stands.</p>
+      <div id="my-words-sections"></div>
     </div>
   </div>
 
