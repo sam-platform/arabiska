@@ -80,10 +80,17 @@ function unseenCount() {
   return state.vocab.filter((v) => !state.progressById[v.id]).length;
 }
 
-function masteredPool() {
+// `scope` splits the mastered set in two: "normal" is everything retired
+// from daily practice the regular way, "simple" is the subset pressed
+// "Mastered" a second time, inside a rehearsal round (see showRehearsalNext)
+// — words so trivial (mar7aba, walla...) the user never wants them surfacing
+// in rehearsal by default, but can still choose to see via the rehearse
+// choice screen.
+function masteredPool(scope) {
   return state.vocab.filter((v) => {
     const p = state.progressById[v.id];
-    return !!p && p.mastered;
+    if (!p || !p.mastered) return false;
+    return scope === "simple" ? !!p.simple : !p.simple;
   });
 }
 
@@ -252,7 +259,9 @@ const screens = {
   session: $("#screen-session"),
   continue: $("#screen-continue"),
   done: $("#screen-done"),
+  rehearseChoice: $("#screen-rehearse-choice"),
   rehearsalDone: $("#screen-rehearsal-done"),
+  search: $("#screen-search"),
 };
 
 function show(name) {
@@ -580,8 +589,29 @@ function beginPractice() {
 // renderMultipleChoice(), and renderWordOrder() for how grading is skipped.
 const REHEARSAL_BATCH = 10;
 
-function beginRehearsal() {
-  state.queue = shuffle(masteredPool()).slice(0, REHEARSAL_BATCH);
+// The dashboard button lands here first rather than jumping straight into a
+// round — "normal" (mastered once, via daily practice) and "simple" (mastered
+// a second time, inside a rehearsal) are kept as separate pools so the user
+// can skip the truly trivial words by default and still dip into them on
+// purpose. Counts picked here, not with CSS, so an empty pool's button can be
+// hidden outright instead of landing on a dead click.
+function openRehearseChoice() {
+  const normalCount = masteredPool("normal").length;
+  const simpleCount = masteredPool("simple").length;
+  $("#rehearse-normal-btn").hidden = normalCount === 0;
+  $("#rehearse-normal-count").textContent = `${normalCount} word${normalCount === 1 ? "" : "s"}`;
+  $("#rehearse-simple-btn").hidden = simpleCount === 0;
+  $("#rehearse-simple-count").textContent = `${simpleCount} word${simpleCount === 1 ? "" : "s"}`;
+  mountMascot("slot-rehearse-choice", "idle");
+  show("rehearseChoice");
+}
+
+// `scope` defaults to whatever the current round is already using, so
+// "Rehearse more" from the done screen continues the same pool instead of
+// silently falling back to "normal".
+function beginRehearsal(scope) {
+  state.rehearsalScope = scope || state.rehearsalScope || "normal";
+  state.queue = shuffle(masteredPool(state.rehearsalScope)).slice(0, REHEARSAL_BATCH);
   state.initialSetPending = false;
   state.rehearsalMode = true;
   renderLevelBadge();
@@ -614,13 +644,19 @@ async function finishInitialSetIfPending() {
 }
 
 $("#start-practice-btn").addEventListener("click", beginPractice);
-$("#rehearse-btn").addEventListener("click", beginRehearsal);
+$("#rehearse-btn").addEventListener("click", openRehearseChoice);
+$("#rehearse-normal-btn").addEventListener("click", () => beginRehearsal("normal"));
+$("#rehearse-simple-btn").addEventListener("click", () => beginRehearsal("simple"));
+$("#rehearse-choice-back").addEventListener("click", (e) => {
+  e.preventDefault();
+  renderDashboard();
+});
 $("#continue-home-btn").addEventListener("click", (e) => {
   e.preventDefault();
   renderDashboard();
 });
 $("#done-home-btn").addEventListener("click", () => renderDashboard());
-$("#rehearse-more-btn").addEventListener("click", beginRehearsal);
+$("#rehearse-more-btn").addEventListener("click", () => beginRehearsal());
 $("#rehearse-done-btn").addEventListener("click", (e) => {
   e.preventDefault();
   renderDashboard();
@@ -634,6 +670,94 @@ function shuffle(arr) {
   }
   return a;
 }
+
+// ---------- Dictionary search ----------
+//
+// A plain two-way lookup over the whole vocab bank (not just today's pool or
+// what's been reviewed) — type English or Arabic (or the chat-alphabet
+// translit) and get whichever side you didn't type. No fuzzy matching beyond
+// substring + a startsWith boost, since the bank is small enough (a few
+// hundred entries) that this is already fast and good enough. Deliberately
+// not an exact-match lookup — the point of the dropdown is that the user
+// doesn't have to know a word's exact stored spelling (verb forms especially)
+// to find it; a few letters anywhere in the word surfaces it as a suggestion.
+const SEARCH_RESULTS_CAP = 8;
+
+function searchVocab(rawQuery) {
+  const q = rawQuery.trim().toLowerCase();
+  if (!q) return [];
+  const fieldsOf = (v) => [v.en, v.ar, v.ar_full, v.translit];
+  const matches = state.vocab.filter((v) =>
+    fieldsOf(v).some((f) => f && f.toLowerCase().includes(q))
+  );
+  matches.sort((a, b) => {
+    const starts = (v) => fieldsOf(v).some((f) => f && f.toLowerCase().startsWith(q)) ? 0 : 1;
+    return starts(a) - starts(b);
+  });
+  return matches.slice(0, SEARCH_RESULTS_CAP);
+}
+
+function openSearch() {
+  $("#search-input").value = "";
+  renderSearchResults("");
+  show("search");
+  $("#search-input").focus();
+}
+
+// The dropdown is a floating panel, not inline content — it's only ever
+// shown while there's a query to suggest against (see the focus/blur
+// listeners below for when it's dismissed).
+function renderSearchResults(query) {
+  const dropdown = $("#search-results");
+  const hintEl = $("#search-hint");
+  const q = query.trim();
+  if (!q) {
+    dropdown.hidden = true;
+    dropdown.innerHTML = "";
+    hintEl.hidden = false;
+    hintEl.textContent = "Search any word in your bank, English or Arabic.";
+    return;
+  }
+  hintEl.hidden = true;
+  const matches = searchVocab(q);
+  dropdown.hidden = false;
+  if (matches.length === 0) {
+    dropdown.innerHTML = `<div class="search-empty-row">No matches for "${query}".</div>`;
+    return;
+  }
+  dropdown.innerHTML = matches
+    .map(
+      (v) => `
+        <div class="search-result">
+          <div class="sr-text">
+            <div class="sr-ar" dir="rtl">${v.ar_full}</div>
+            <div class="sr-en">${v.en}${v.translit ? ` · ${v.translit}` : ""}</div>
+          </div>
+          <button class="speak-btn sr-speak" type="button" data-ar="${escapeAttr(v.ar_full)}">🔊</button>
+        </div>
+      `
+    )
+    .join("");
+  dropdown.querySelectorAll(".sr-speak").forEach((btn) => {
+    btn.addEventListener("click", () => speak(btn.dataset.ar));
+  });
+}
+
+$("#search-btn").addEventListener("click", openSearch);
+$("#search-input").addEventListener("input", (e) => renderSearchResults(e.target.value));
+// Refocusing an already-typed query reopens the dropdown; a short delay on
+// blur (rather than hiding immediately) gives a tap on a result's speak
+// button time to register before the panel disappears out from under it.
+$("#search-input").addEventListener("focus", (e) => renderSearchResults(e.target.value));
+$("#search-input").addEventListener("blur", () => {
+  setTimeout(() => {
+    $("#search-results").hidden = true;
+  }, 150);
+});
+$("#search-back").addEventListener("click", (e) => {
+  e.preventDefault();
+  renderDashboard();
+});
 
 // ---------- Card UI ----------
 //
@@ -1005,12 +1129,32 @@ function showNextButton() {
 }
 
 // Rehearsal cards never touch the SM-2 schedule — right or wrong, this just
-// advances to the next card without grading (see state.rehearsalMode).
+// advances to the next card without grading (see state.rehearsalMode). The
+// "Mastered" button here is a second, deeper tier on top of that: pressing it
+// flips `simple` (see markRehearsalSimple below), moving the word into the
+// "Simple" rehearsal pool so it stops surfacing in the default "Normal" one.
+// Only offered in the "normal" scope — a word already in "Simple" has
+// nowhere further to go.
 function showRehearsalNext() {
+  const offerMastered = state.rehearsalScope !== "simple";
   const wrap = document.createElement("div");
-  wrap.innerHTML = `<button class="btn-primary" type="button" style="margin-top:14px;">Next</button>`;
+  wrap.innerHTML = offerMastered
+    ? `<div class="rate-row">
+        <button class="rate-next" type="button" data-rate="next">Next →</button>
+        <button class="rate-mastered" type="button" data-rate="mastered">Mastered</button>
+      </div>`
+    : `<button class="btn-primary" type="button" data-rate="next" style="margin-top:14px;">Next</button>`;
   root.appendChild(wrap);
-  wrap.querySelector("button").addEventListener("click", () => nextCard(), { once: true });
+  wrap.querySelector('[data-rate="next"]').addEventListener("click", () => nextCard(), { once: true });
+  const masteredBtn = wrap.querySelector('[data-rate="mastered"]');
+  if (masteredBtn) masteredBtn.addEventListener("click", () => markRehearsalSimple(state.current), { once: true });
+}
+
+async function markRehearsalSimple(item) {
+  const row = { ...state.progressById[item.id], simple: true };
+  state.progressById[item.id] = row;
+  await sb.from("progress").upsert(row);
+  nextCard();
 }
 
 // Wrong answers are unambiguous — just reschedule soon and move on. A correct
