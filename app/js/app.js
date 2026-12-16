@@ -313,10 +313,11 @@ function urlBase64ToUint8Array(base64url) {
 
 const remindersBtn = $("#enable-reminders-btn");
 
+// Once reminders are on there's nothing left to tap, so the button just
+// disappears rather than sitting there disabled with a "Reminders on" label.
 function updateRemindersBtn() {
   const enabled = localStorage.getItem(REMINDERS_KEY) === "1";
-  remindersBtn.textContent = enabled ? "🔔 Reminders on" : "🔔 Remind me if I forget";
-  remindersBtn.disabled = enabled;
+  remindersBtn.hidden = enabled;
 }
 
 async function enableReminders() {
@@ -347,7 +348,6 @@ async function enableReminders() {
 }
 
 if ("serviceWorker" in navigator && "PushManager" in window) {
-  remindersBtn.hidden = false;
   updateRemindersBtn();
   remindersBtn.addEventListener("click", enableReminders);
 }
