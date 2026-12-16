@@ -2648,7 +2648,7 @@
     "ar": "بسمع",
     "ar_full": "بسمع",
     "translit": "basma3",
-    "en": "to hear",
+    "en": "I hear",
     "pos": "verb"
   },
   {
@@ -2816,7 +2816,7 @@
     "ar": "بعوض",
     "ar_full": "بعوض",
     "translit": "ba3awwid",
-    "en": "to make up (for lost time)",
+    "en": "I make up (for lost time)",
     "pos": "verb"
   },
   {
@@ -2840,7 +2840,7 @@
     "ar": "بفكر",
     "ar_full": "بفكر",
     "translit": "bafakkir",
-    "en": "to think",
+    "en": "I think",
     "pos": "verb"
   },
   {
@@ -2852,7 +2852,7 @@
     "ar": "بخبر",
     "ar_full": "بخبر",
     "translit": "ba5abbir",
-    "en": "to inform",
+    "en": "I inform",
     "pos": "verb"
   },
   {
@@ -2972,7 +2972,7 @@
     "ar": "بصلح",
     "ar_full": "بصلح",
     "translit": "basalli7",
-    "en": "to correct, to fix",
+    "en": "I correct, I fix",
     "pos": "verb"
   },
   {
@@ -3140,7 +3140,7 @@
     "ar": "بنصح",
     "ar_full": "بنصح",
     "translit": "bansah",
-    "en": "to advise",
+    "en": "I advise",
     "pos": "verb"
   },
   {
@@ -3236,7 +3236,7 @@
     "ar": "بصنف",
     "ar_full": "بصنف",
     "translit": "basannif",
-    "en": "to classify",
+    "en": "I classify",
     "pos": "verb"
   }
 ]
