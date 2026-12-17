@@ -590,15 +590,46 @@ function beginPractice() {
 // renderMultipleChoice(), and renderWordOrder() for how grading is skipped.
 const REHEARSAL_BATCH = 10;
 
+// Which words have already come up in a rehearsal round today — client-side
+// only (like the daily pool/queue caches above), scoped by user + day so it
+// resets on its own tomorrow. Lets a round (and "Rehearse more" after it)
+// exclude anything already shown today instead of a reshuffle risking the
+// same word twice in one day.
+function rehearsedTodayKey(userId) {
+  return `arabiska_rehearsed_${userId}`;
+}
+
+function getRehearsedToday() {
+  try {
+    const raw = localStorage.getItem(rehearsedTodayKey(state.user.id));
+    if (!raw) return new Set();
+    const saved = JSON.parse(raw);
+    return saved.day === todayStr() ? new Set(saved.itemIds) : new Set();
+  } catch {
+    return new Set();
+  }
+}
+
+function markRehearsedToday(itemId) {
+  const seen = getRehearsedToday();
+  seen.add(itemId);
+  localStorage.setItem(
+    rehearsedTodayKey(state.user.id),
+    JSON.stringify({ day: todayStr(), itemIds: [...seen] })
+  );
+}
+
 // The dashboard button lands here first rather than jumping straight into a
 // round — "normal" (mastered once, via daily practice) and "simple" (mastered
 // a second time, inside a rehearsal) are kept as separate pools so the user
 // can skip the truly trivial words by default and still dip into them on
 // purpose. Counts picked here, not with CSS, so an empty pool's button can be
-// hidden outright instead of landing on a dead click.
+// hidden outright instead of landing on a dead click. Counts exclude words
+// already rehearsed today, so they double as "left to rehearse today".
 function openRehearseChoice() {
-  const normalCount = masteredPool("normal").length;
-  const simpleCount = masteredPool("simple").length;
+  const seenToday = getRehearsedToday();
+  const normalCount = masteredPool("normal").filter((v) => !seenToday.has(v.id)).length;
+  const simpleCount = masteredPool("simple").filter((v) => !seenToday.has(v.id)).length;
   $("#rehearse-normal-btn").hidden = normalCount === 0;
   $("#rehearse-normal-count").textContent = `${normalCount} word${normalCount === 1 ? "" : "s"}`;
   $("#rehearse-simple-btn").hidden = simpleCount === 0;
@@ -698,7 +729,9 @@ async function moveWordBucket(itemId, to) {
 // silently falling back to "normal".
 function beginRehearsal(scope) {
   state.rehearsalScope = scope || state.rehearsalScope || "normal";
-  state.queue = shuffle(masteredPool(state.rehearsalScope)).slice(0, REHEARSAL_BATCH);
+  const seenToday = getRehearsedToday();
+  const pool = masteredPool(state.rehearsalScope).filter((v) => !seenToday.has(v.id));
+  state.queue = shuffle(pool).slice(0, REHEARSAL_BATCH);
   state.initialSetPending = false;
   state.rehearsalMode = true;
   renderLevelBadge();
@@ -1108,6 +1141,7 @@ async function nextCard() {
   exerciseDone = false;
   const item = state.current;
   const isNew = !state.progressById[item.id];
+  if (state.rehearsalMode) markRehearsedToday(item.id);
 
   $("#card-book").textContent = state.rehearsalMode ? `🎓 Rehearsal · ${item.book_title}` : item.book_title;
   $("#card-progress").textContent = `${state.queue.length} left`;
