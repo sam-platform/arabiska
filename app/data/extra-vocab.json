@@ -2649,7 +2649,8 @@
     "ar_full": "بسمع",
     "translit": "basma3",
     "en": "I hear",
-    "pos": "verb"
+    "pos": "verb",
+    "verb_form": "pres-1s"
   },
   {
     "id": "x-222",
@@ -2817,7 +2818,8 @@
     "ar_full": "بعوض",
     "translit": "ba3awwid",
     "en": "I make up (for lost time)",
-    "pos": "verb"
+    "pos": "verb",
+    "verb_form": "pres-1s"
   },
   {
     "id": "x-236",
@@ -2841,7 +2843,8 @@
     "ar_full": "بفكر",
     "translit": "bafakkir",
     "en": "I think",
-    "pos": "verb"
+    "pos": "verb",
+    "verb_form": "pres-1s"
   },
   {
     "id": "x-238",
@@ -2853,7 +2856,8 @@
     "ar_full": "بخبر",
     "translit": "ba5abbir",
     "en": "I inform",
-    "pos": "verb"
+    "pos": "verb",
+    "verb_form": "pres-1s"
   },
   {
     "id": "x-239",
@@ -2973,7 +2977,8 @@
     "ar_full": "بصلح",
     "translit": "basalli7",
     "en": "I correct, I fix",
-    "pos": "verb"
+    "pos": "verb",
+    "verb_form": "pres-1s"
   },
   {
     "id": "x-249",
@@ -3141,7 +3146,8 @@
     "ar_full": "بنصح",
     "translit": "bansah",
     "en": "I advise",
-    "pos": "verb"
+    "pos": "verb",
+    "verb_form": "pres-1s"
   },
   {
     "id": "x-263",
@@ -3237,6 +3243,7 @@
     "ar_full": "بصنف",
     "translit": "basannif",
     "en": "I classify",
-    "pos": "verb"
+    "pos": "verb",
+    "verb_form": "pres-1s"
   }
 ]
